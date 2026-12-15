@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thailand Data Center Map — แผนที่ศูนย์ข้อมูลประเทศไทย</title>
+
+  <!-- Google Fonts: Fahkwang -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fahkwang:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <!-- Leaflet MarkerCluster CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
+  />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="top-header">
+      <div class="brand-group">
+        <!-- Hand-drawn Data Center House Logo inspired by reference image -->
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 64 56" width="46" height="40" fill="none">
+            <!-- Sparkle + like reference image -->
+            <path d="M54 8V18M49 13H59" stroke="#A89778" stroke-width="2" stroke-linecap="round"/>
+            <!-- House / DC silhouette -->
+            <path d="M8 26L28 8L48 26H43V49H13V26H8Z" fill="#F8C6AE" stroke="#3D3B38" stroke-width="2.2" stroke-linejoin="round"/>
+            <!-- Server rack door in butter yellow -->
+            <rect x="22" y="32" width="12" height="17" rx="1.5" fill="#FCEEA7" stroke="#3D3B38" stroke-width="2"/>
+            <!-- Server rack lines -->
+            <path d="M25 37H31M25 41H31M25 45H31" stroke="#3D3B38" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>แผนที่ Data Center ประเทศไทย</h1>
+          <p class="subtitle">สำรวจพิกัดบน Google Maps ขนาดกำลังไฟฟ้า (MW) และโครงสร้างบริษัทร่วมทุน</p>
+        </div>
+      </div>
+
+      <!-- Calendar-style KPI Cards inspired by the DEC 14 calendar in the reference image -->
+      <div class="kpi-strip">
+        <div class="calendar-kpi">
+          <div class="cal-rings"><span></span><span></span></div>
+          <div class="cal-head cal-head-pink">PROJECTS</div>
+          <div class="cal-body">
+            <strong id="kpi-count">0</strong>
+            <small>แห่ง</small>
+          </div>
+        </div>
+        <div class="calendar-kpi">
+          <div class="cal-rings"><span></span><span></span></div>
+          <div class="cal-head cal-head-peach">TOTAL MW</div>
+          <div class="cal-body">
+            <strong id="kpi-mw">0</strong>
+            <small>MW</small>
+          </div>
+        </div>
+        <div class="calendar-kpi">
+          <div class="cal-rings"><span></span><span></span></div>
+          <div class="cal-head cal-head-yellow">JV SITES</div>
+          <div class="cal-body">
+            <strong id="kpi-jv">0</strong>
+            <small>ร่วมทุน</small>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Interactive Workspace -->
+    <main class="workspace">
+      <!-- Left Sidebar: Explorer & Filters -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+          <!-- Search Box -->
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#3D3B38" stroke-width="2" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"/>
+              <path d="M20 20L16.5 16.5"/>
+            </svg>
+            <input
+              type="text"
+              id="search-input"
+              placeholder="ค้นหาชื่อโครงการ, บริษัทร่วมทุน, จังหวัด..."
+              autocomplete="off"
+            />
+            <button id="clear-search" class="clear-btn" title="ล้างคำค้น" hidden>&times;</button>
+          </div>
+
+          <!-- Category Filter Chips -->
+          <div class="filter-section">
+            <div class="filter-label">ประเภทโครงการ</div>
+            <div class="chip-row" id="category-filters"></div>
+          </div>
+
+          <!-- Status Filter Chips -->
+          <div class="filter-section">
+            <div class="filter-label">สถานะโครงการ</div>
+            <div class="chip-row" id="status-filters">
+              <button class="filter-chip active" data-status="all">ทั้งหมด</button>
+              <button class="filter-chip" data-status="operational">เปิดบริการแล้ว</button>
+              <button class="filter-chip" data-status="construction">กำลังก่อสร้าง</button>
+              <button class="filter-chip" data-status="planned">อนุมัติ BOI / แผน</button>
+            </div>
+          </div>
+
+          <!-- Sort & Result Count -->
+          <div class="list-toolbar">
+            <span id="result-count">แสดง 0 โครงการ</span>
+            <select id="sort-select" aria-label="เรียงลำดับ">
+              <option value="mw-desc">กำลังไฟมาก → น้อย</option>
+              <option value="mw-asc">กำลังไฟน้อย → มาก</option>
+              <option value="name-asc">ชื่อโครงการ A → Z</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Scrollable Project List -->
+        <div class="dc-list" id="dc-list"></div>
+      </aside>
+
+      <!-- Map Canvas Container -->
+      <section class="map-stage">
+        <!-- Floating Region Quick-Jump Bar -->
+        <div class="region-bar" id="region-bar"></div>
+
+        <!-- Floating Map Style Switcher (Google Maps Layers) -->
+        <div class="map-layer-bar" role="group" aria-label="รูปแบบแผนที่ Google Maps">
+          <button class="layer-btn active" data-layer="pastel" title="Google Maps ธีมพาสเทล">
+            Google พาสเทล
+          </button>
+          <button class="layer-btn" data-layer="road" title="Google Maps มาตรฐาน">
+            Google ปกติ
+          </button>
+          <button class="layer-btn" data-layer="hybrid" title="Google Maps ดาวเทียม">
+            Google ดาวเทียม
+          </button>
+        </div>
+
+        <!-- Leaflet Map Host -->
+        <div id="map"></div>
+
+        <!-- Hand-drawn Legend Card -->
+        <div class="map-legend">
+          <div class="legend-title">
+            <span>สัญลักษณ์บนแผนที่</span>
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+              <path d="M8 2V14M2 8H14" stroke="#A89778" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="legend-items" id="legend-items"></div>
+          <div class="legend-note">ขนาดหมุดแปรผันตามกำลังไฟฟ้า (MW) • ที่มา: JustPow, Rocket Media Lab, BOI &amp; Data Center Map</div>
+        </div>
+
+        <!-- Floating Detail Drawer (Right Side) -->
+        <aside class="detail-drawer" id="detail-drawer" aria-hidden="true">
+          <button class="drawer-close" id="drawer-close" title="ปิดหน้าต่าง">&times;</button>
+          <div id="detail-content"></div>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Sidebar Toggle -->
+  <button class="mobile-list-toggle" id="mobile-list-toggle">
+    รายการ Data Center
+  </button>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="thailand-border.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
